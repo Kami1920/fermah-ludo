@@ -1,0 +1,38 @@
+FERMAH — Deploy Guide
+==================================================
+
+QUICK START
+----------
+1. Download fermah.html
+2. Double-click it
+3. Play!
+
+DEPLOY ON GITHUB PAGES
+----------------------
+1. Rename fermah.html to index.html (or upload as index.html)
+2. Push to your GitHub repo
+3. Settings → Pages → Source: Deploy from a branch → main / root
+4. Play at https://USERNAME.github.io/REPO_NAME/
+
+DEPLOY ON VERCEL
+----------------
+1. Install Vercel CLI: npm i -g vercel
+2. In the folder with fermah.html: vercel
+3. Framework: Other (NOT Next.js!)
+4. Build Command: (leave empty)
+5. Output Directory: .
+6. vercel --prod
+
+DEPLOY ON NETLIFY (EASIEST)
+---------------------------
+1. Go to https://app.netlify.com/drop
+2. Drag fermah.html into the page
+3. Done — you get a live URL instantly
+
+CREDITS
+-------
+Made by X: @bitbox50 · Discord: kami195
+
+NOT FINANCIAL ADVICE
+--------------------
+All staking uses VIRTUAL points only.
