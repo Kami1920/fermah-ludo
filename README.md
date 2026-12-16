@@ -1,6 +1,8 @@
 FERMAH — Ludo × Crypto Predictions
 ==================================================
 
+https://fermah-ludo7.vercel.app/
+
 ## 🎲 What is FERMAH?
 
 A single-file HTML Ludo board game with a neon-green Web3 identity and an original crypto-prediction mechanic called KERNEL.
