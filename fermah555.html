@@ -218,6 +218,32 @@
     #game .left { width: 120px; }
     #mascot-bl { width: min(96px, 18vw); height: min(96px, 18vw); }
   }
+
+  /* Compact layout for phones */
+  @media (max-width: 640px) {
+    #game .main { flex-direction: column; gap: 4px; padding: 4px; }
+    #game .left { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex-shrink: 0; }
+    #game .player-chip { min-width: 0; gap: 4px; padding: 4px; border-width: 1px; }
+    #game .player-chip .avatar { width: 20px; height: 20px; }
+    #game .player-chip .name { font-size: clamp(0.48rem, 2.4vw, 0.68rem); overflow-wrap: anywhere; }
+    #game .player-chip .pts { font-size: 0.48rem; }
+    #game .player-chip .dot { width: 6px; height: 6px; }
+    #game .center { justify-content: flex-start; gap: 4px; overflow: auto; }
+    #game .board-wrap { width: min(100%, calc(100vw - 16px)); max-width: 520px; flex-shrink: 0; }
+    #game .controls { max-width: 520px; }
+    #game .controls .bar { gap: 6px; padding: 6px; }
+    #game .dice { width: 44px; height: 44px; padding: 6px; }
+    #game .roll-btn { padding: 8px; font-size: 0.75rem; }
+    #game .header { padding: 5px 8px; }
+    #game .header .stats .stat { font-size: 0.55rem; padding: 2px 4px; }
+    #mascot-bl { width: 48px; height: 48px; opacity: 0.45; }
+    #kernel-modal .modal { padding: 14px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+  }
+  @media (max-width: 380px) {
+    #game .player-chip .avatar { display: none; }
+    #game .controls .info .hint { font-size: 0.55rem; }
+    #mascot-bl { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -432,11 +458,12 @@ const state = {
   winner: null,
 };
 
+// Safe storage helpers: the game still works when browser storage is blocked.
+function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
 // Load persisted wallet
-try {
-  const saved = localStorage.getItem('fermah-wallet');
-  if (saved) state.wallet = parseInt(saved, 10) || STARTING_POINTS;
-} catch {}
+const savedWallet = storageGet('fermah-wallet');
+if (savedWallet !== null) state.wallet = parseInt(savedWallet, 10) || STARTING_POINTS;
 
 // ---------------------------------------------------------------------------
 // Live prices (Binance)
@@ -462,11 +489,12 @@ async function fetchLivePrices() {
 }
 fetchLivePrices();
 setInterval(fetchLivePrices, 20000);
+function hasFreshLivePrices() {
+  return state.liveSource === 'LIVE_BINANCE' && (Date.now() - state.liveLastFetched) < 60000;
+}
 function getPrice(asset) {
-  if (state.liveSource === 'LIVE_BINANCE' && (Date.now() - state.liveLastFetched) < 60000) {
-    return { price: state.livePrices[asset], source: 'LIVE_BINANCE' };
-  }
-  // Simulate a small jitter for demo fallback
+  if (hasFreshLivePrices()) return { price: state.livePrices[asset], source: 'LIVE_BINANCE' };
+  // Clearly labelled simulated prices are used when Binance is unavailable.
   const base = { BTC: 67500, ETH: 3250, SOL: 142.5 };
   const jitter = (Math.random() - 0.5) * 0.002;
   return { price: base[asset] * (1 + jitter), source: 'DEMO' };
@@ -571,9 +599,9 @@ function confirmQuit() {
   backToMenu();
 }
 function toggleSettings() {
-  const music = localStorage.getItem('fermah-music') !== 'off';
+  const music = storageGet('fermah-music') !== 'off';
   const next = music ? 'off' : 'on';
-  localStorage.setItem('fermah-music', next);
+  storageSet('fermah-music', next);
   if (next === 'on' && typeof musicStart === 'function') musicStart();
   else if (next === 'off' && typeof musicStop === 'function') musicStop();
   alert('Music: ' + next);
@@ -632,9 +660,7 @@ function startMatch() {
   renderGame();
 }
 
-function saveWallet() {
-  try { localStorage.setItem('fermah-wallet', String(state.wallet)); } catch {}
-}
+function saveWallet() { storageSet('fermah-wallet', String(state.wallet)); }
 
 // ---------------------------------------------------------------------------
 // Game rendering
@@ -1017,7 +1043,7 @@ function renderKernelModal() {
   const player = state.players[state.currentPlayerId];
   const balance = player ? player.points : 0;
   document.getElementById('km-balance').textContent = balance;
-  document.getElementById('price-source').textContent = state.liveSource === 'LIVE_BINANCE' ? 'Live · Binance' : 'Demo · simulated';
+  document.getElementById('price-source').textContent = getPrice(state.kernelModal.asset).source === 'LIVE_BINANCE' ? 'Live · Binance' : 'Demo · simulated';
   const assets = ['BTC', 'ETH', 'SOL'];
   document.getElementById('km-assets').innerHTML = assets.map(a => {
     const p = getPrice(a);
@@ -1065,7 +1091,7 @@ function confirmKernel() {
   const pred = {
     id: nextId('pred'), playerId: player.id,
     asset: state.kernelModal.asset, direction: state.kernelModal.direction,
-    stake: eff, startPrice: p.price, endPrice: null,
+    stake: eff, startPrice: p.price, source: p.source, endPrice: null,
     startedAt, endsAt, status: 'pending',
   };
   state.backgroundPredictions.push(pred);
@@ -1091,7 +1117,8 @@ setInterval(() => {
     const endP = getPrice(pred.asset);
     const movedUp = endP.price > pred.startPrice;
     let status, reward;
-    if (endP.price === pred.startPrice) { status = 'refunded'; reward = 0; }
+    // Never compare a live quote with a simulated quote (or vice versa).
+    if (endP.source !== pred.source || endP.price === pred.startPrice) { status = 'refunded'; reward = 0; }
     else if ((pred.direction === 'UP' && movedUp) || (pred.direction === 'DOWN' && !movedUp)) { status = 'success'; reward = pred.stake; }
     else { status = 'failed'; reward = 0; }
     // Settle
@@ -1099,7 +1126,7 @@ setInterval(() => {
     if (status === 'refunded') {
       state.players[pred.playerId].points += pred.stake;
       if (player.kind === 'human') { state.wallet += pred.stake; saveWallet(); }
-      pushLog('kernel', player.name + "'s prediction refunded — price unchanged.", player.color);
+      pushLog('kernel', player.name + "'s prediction refunded — price unchanged or price feed changed.", player.color);
     } else if (status === 'success') {
       state.players[pred.playerId].points += pred.stake * 2;
       if (player.kind === 'human') { state.wallet += pred.stake * 2; saveWallet(); }
@@ -1108,15 +1135,16 @@ setInterval(() => {
       pushLog('kernel', 'KERNEL FAILED. ' + player.name + ' lost ' + pred.stake + 'pts.', player.color);
     }
     // Add toast
-    state.kernelToasts.unshift({
+    const toast = {
       id: nextId('toast'), playerId: pred.playerId, status, reward,
       asset: pred.asset, direction: pred.direction, stake: pred.stake,
       startPrice: pred.startPrice, endPrice: endP.price, ts: now,
-    });
+    };
+    state.kernelToasts.unshift(toast);
     state.kernelToasts = state.kernelToasts.slice(0, 4);
-    // Auto-dismiss after 6s
+    // Remove this exact toast, not whichever toast happens to be newest later.
     setTimeout(() => {
-      state.kernelToasts = state.kernelToasts.filter(t => t.id !== state.kernelToasts[0]?.id);
+      state.kernelToasts = state.kernelToasts.filter(t => t.id !== toast.id);
       renderToasts();
     }, 6000);
   }
@@ -1172,7 +1200,7 @@ function chartSvg(start, end, color, height) {
   points[NUM - 1] = { x: 100, y: 100 - ((end - minV) / range) * 100 };
   const pathD = points.map((p, i) => (i === 0 ? 'M' : 'L') + ' ' + p.x + ' ' + p.y).join(' ');
   const areaD = pathD + ' L 100 100 L 0 100 Z';
-  return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="' + height + '"><path d="' + areaD + '" fill="' + color + '" fill-opacity="0.12"><path d="' + pathD + '" stroke="' + color + '" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke"><circle cx="0" cy="' + points[0].y + '" r="1.5" fill="' + color + '"><circle cx="100" cy="' + points[NUM-1].y + '" r="2.5" fill="' + color + '" stroke="#fff" stroke-width="0.5"></svg>';
+  return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="' + height + '"><path d="' + areaD + '" fill="' + color + '" fill-opacity="0.12"></path><path d="' + pathD + '" stroke="' + color + '" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke"></path><circle cx="0" cy="' + points[0].y + '" r="1.5" fill="' + color + '"></circle><circle cx="100" cy="' + points[NUM-1].y + '" r="2.5" fill="' + color + '" stroke="#fff" stroke-width="0.5"></circle></svg>';
 }
 
 // ---------------------------------------------------------------------------
@@ -1225,7 +1253,7 @@ function musicStop() {
 let musicStarted = false;
 function tryStartMusic() {
   if (musicStarted) return;
-  if (localStorage.getItem('fermah-music') === 'off') return;
+  if (storageGet('fermah-music') === 'off') return;
   musicStarted = true;
   musicStart();
 }
