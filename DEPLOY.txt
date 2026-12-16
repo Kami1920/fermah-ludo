@@ -1,38 +1,34 @@
-FERMAH — Deploy Guide
-==================================================
+FERMAH — Deployment Guide
+=========================
 
-QUICK START
+LOCAL PLAY
 ----------
-1. Download fermah.html
-2. Double-click it
-3. Play!
+Open index.html in a modern browser. No build step or package installation is required.
 
-DEPLOY ON GITHUB PAGES
-----------------------
-1. Rename fermah.html to index.html (or upload as index.html)
-2. Push to your GitHub repo
-3. Settings → Pages → Source: Deploy from a branch → main / root
-4. Play at https://USERNAME.github.io/REPO_NAME/
+GITHUB PAGES
+------------
+1. Open the repository Settings → Pages.
+2. Under Build and deployment, choose "Deploy from a branch".
+3. Select branch "main" and folder "/ (root)", then save.
+4. Wait for the deployment. GitHub displays the published URL in Settings → Pages.
 
-DEPLOY ON VERCEL
+The repository root contains a complete index.html entry point. Do not rename files or add JavaScript chunks.
+
+VERCEL / NETLIFY
 ----------------
-1. Install Vercel CLI: npm i -g vercel
-2. In the folder with fermah.html: vercel
-3. Framework: Other (NOT Next.js!)
-4. Build Command: (leave empty)
-5. Output Directory: .
-6. vercel --prod
+Import the repository as a static site.
+- Framework preset: Other / No framework
+- Build command: leave empty
+- Output / publish directory: .
+- Entry page: index.html
 
-DEPLOY ON NETLIFY (EASIEST)
----------------------------
-1. Go to https://app.netlify.com/drop
-2. Drag fermah.html into the page
-3. Done — you get a live URL instantly
+NOTES
+-----
+- This is a local single-player demo with virtual points only.
+- No wallet connection, deposits, or real-money wagering.
+- Live price requests use Binance public endpoints; demo prices are used when the feed is unavailable.
+- The browser may require a first user interaction before music can start.
 
 CREDITS
 -------
-Made by X: @bitbox50 · Discord: kami195
-
-NOT FINANCIAL ADVICE
---------------------
-All staking uses VIRTUAL points only.
+X: @bitbox50 · Discord: kami195
